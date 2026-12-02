@@ -9,42 +9,36 @@ import {
   CheckCircle,
   AlertCircle,
   Loader2,
-  History as HistoryIcon,
-  PlusCircle,
   Clock,
-  ExternalLink,
   LogOut,
   Eye,
   EyeOff,
+  History as HistoryIcon,
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import Background3D from "./components/Background3D";
+import Loading3D from "./components/Loading3D";
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
 
 function App() {
-  const [activeTab, setActiveTab] = useState("apply"); // 'apply' or 'history'
+  const [activeTab, setActiveTab] = useState("apply");
   const [history, setHistory] = useState([]);
-  const [token, setToken] = useState(localStorage.getItem('token'));
-  const [user, setUser] = useState(JSON.parse(localStorage.getItem('user')));
+  const [token, setToken] = useState(localStorage.getItem('jobmail_token'));
+  const [user, setUser] = useState(JSON.parse(localStorage.getItem('jobmail_user')));
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [form, setForm] = useState({
     to: "",
-    subject:
-      "Angular / Full Stack Developer – Harshil Sinha | MEAN/MERN | 2+ Years Production Experience",
-    text: `Dear Hiring Team,
+    subject: "Application For Full Stack Developer | 3+ Years Production Experience",
+    text: `Hi Hiring Team,
 
-I came across the Angular / Full Stack Developer opening and wanted to reach out — the role aligns closely with what I've been doing for the past two years.
 
-I'm currently a Full Stack Engineer at Equality Healthcare, where I independently built and manage a Pharmacy-as-a-Service platform serving clients like 1MG, Bajaj Health, and Visit Health. My day-to-day spans Angular frontends, Node.js/Express backends, MongoDB, and third-party integrations — IVR systems, WhatsApp automation, and more recently, exploring AI-powered workflows.
+I'm a Full Stack Engineer with 3+ years of production experience in React, Angular, Node.js, TypeScript and MongoDB. I'm currently building SRXPress at Appcurators, a logistics platform handling ~7,000 orders daily, with role-based dashboards, Razorpay payments and carrier integrations. Before that, I built a healthcare platform at Equality Healthcare for clients like 1MG, Bajaj Health and Visit Health, including IVR call masking and WhatsApp automation.
 
-What I think makes me a useful hire beyond just the stack:
-→ I take full ownership — I've handled features from requirement discussions all the way to production deployment
-→ I'm comfortable with ambiguity and can work without hand-holding
-→ I'm actively learning where the industry is heading — LangChain, RAG pipelines, OpenAI integrations
+My resume is attached. I'm open to on-site, hybrid or remote work anywhere in India.
 
-I'm not locked to any city — open to on-site, hybrid, or remote, anywhere in India. Available to join in immediately.
+I'd be glad to discuss how I can contribute to your team.
 
-I've attached my resume. Would love the chance to talk about what you're building.
 
 Warm regards,
 Harshil Sinha
@@ -60,11 +54,10 @@ LinkedIn: linkedin.com/in/harshil-sinha`,
 
   useEffect(() => {
     if (token) {
-        checkResumeStatus();
-        fetchHistory();
+      checkResumeStatus();
+      fetchHistory();
     }
   }, [activeTab, token]);
-
 
   const handleLoginChange = (e) => {
     setLoginForm({ ...loginForm, [e.target.name]: e.target.value });
@@ -73,28 +66,35 @@ LinkedIn: linkedin.com/in/harshil-sinha`,
   const handleLogin = async (e) => {
     e.preventDefault();
     setLoading(true);
+    setStatus({ type: "", msg: "" });
     try {
-        const response = await axios.post(`${API_URL}/login`, loginForm);
-        if (response.data.success) {
-            const { token, user } = response.data;
-            setToken(token);
-            setUser(user);
-            localStorage.setItem('token', token);
-            localStorage.setItem('user', JSON.stringify(user));
-            setStatus({ type: '', msg: '' });
-        }
+      const res = await axios.post(`${API_URL}/login`, {
+        username: loginForm.username.toLowerCase(),
+        password: loginForm.password,
+      });
+      if (res.data.success) {
+        const { token: newToken, user: userData } = res.data;
+        setToken(newToken);
+        setUser(userData);
+        localStorage.setItem("jobmail_token", newToken);
+        localStorage.setItem("jobmail_user", JSON.stringify(userData));
+        setStatus({ type: "", msg: "" });
+      }
     } catch (error) {
-        setStatus({ type: 'error', msg: error.response?.data?.message || 'Login failed' });
+      setStatus({
+        type: "error",
+        msg: error.response?.data?.message || "Login failed. Check credentials.",
+      });
     } finally {
-        setLoading(false);
+      setLoading(false);
     }
   };
 
   const handleLogout = () => {
     setToken(null);
     setUser(null);
-    localStorage.removeItem('token');
-    localStorage.removeItem('user');
+    localStorage.removeItem("jobmail_token");
+    localStorage.removeItem("jobmail_user");
   };
 
   const checkResumeStatus = async () => {
@@ -133,23 +133,18 @@ LinkedIn: linkedin.com/in/harshil-sinha`,
 
   const sendEmail = async (e) => {
     e.preventDefault();
-
     if (!form.to || !form.subject || !form.text) {
       setStatus({ type: "error", msg: "Please fill all required fields." });
       return;
     }
-
     setLoading(true);
     setStatus({ type: "", msg: "" });
-
     try {
       const formData = new FormData();
       formData.append("to", form.to);
       formData.append("subject", form.subject);
       formData.append("text", form.text);
-      if (resume) {
-        formData.append("resume", resume);
-      }
+      if (resume) formData.append("resume", resume);
 
       const response = await axios.post(`${API_URL}/send-email`, formData, {
         headers: {
@@ -163,25 +158,14 @@ LinkedIn: linkedin.com/in/harshil-sinha`,
         setForm((prev) => ({ ...prev, to: "" }));
         setResume(null);
         checkResumeStatus();
-        fetchHistory(); // Update history counter immediately after success
-        
-        setTimeout(() => {
-          setStatus({ type: "", msg: "" });
-        }, 15000);
+        fetchHistory();
+        setTimeout(() => setStatus({ type: "", msg: "" }), 10000);
       } else {
-        setStatus({
-          type: "error",
-          msg: response.data.message || "Something went wrong.",
-        });
+        setStatus({ type: "error", msg: response.data.message || "Failed to send." });
       }
     } catch (error) {
-      if (error.response?.status === 401 || error.response?.status === 403) {
-        handleLogout();
-      }
-      setStatus({
-        type: "error",
-        msg: error.response?.data?.message || "Failed to connect to the server.",
-      });
+      if (error.response?.status === 401 || error.response?.status === 403) handleLogout();
+      setStatus({ type: "error", msg: error.response?.data?.message || "Server error." });
     } finally {
       setLoading(false);
     }
@@ -190,6 +174,42 @@ LinkedIn: linkedin.com/in/harshil-sinha`,
   return (
     <div className="container">
       <Background3D />
+      {loading && <Loading3D />}
+      
+      {token && (
+        <header className="main-header">
+          <div className="header-left">
+            <span className="logo">JobMail</span>
+            {user && <span className="user-email">{user.username}</span>}
+          </div>
+          <nav className="header-nav desktop-only">
+            <button onClick={() => setActiveTab('apply')} className={activeTab === 'apply' ? 'active' : ''}>
+              <Send size={16}/> Send Mail
+            </button>
+            <button onClick={() => setActiveTab('history')} className={activeTab === 'history' ? 'active' : ''}>
+              <Clock size={16}/> History ({history.length})
+            </button>
+            <button onClick={handleLogout} className="logout-btn">
+              <LogOut size={16}/> Logout
+            </button>
+          </nav>
+          <div className="mobile-only">
+             <button onClick={() => setIsMenuOpen(!isMenuOpen)} className="menu-toggle">
+                <div className={`bar ${isMenuOpen ? 'open' : ''}`}></div>
+                <div className={`bar ${isMenuOpen ? 'open' : ''}`}></div>
+                <div className={`bar ${isMenuOpen ? 'open' : ''}`}></div>
+             </button>
+          </div>
+          {isMenuOpen && (
+            <div className="mobile-menu">
+               <button onClick={() => { setActiveTab('apply'); setIsMenuOpen(false); }}><Send size={14}/> Send Mail</button>
+               <button onClick={() => { setActiveTab('history'); setIsMenuOpen(false); }}><Clock size={14}/> History ({history.length})</button>
+               <button onClick={handleLogout}><LogOut size={14}/> Logout</button>
+            </div>
+          )}
+        </header>
+      )}
+
       <motion.div
         className="card"
         initial={{ y: 20, opacity: 0 }}
@@ -198,7 +218,7 @@ LinkedIn: linkedin.com/in/harshil-sinha`,
       >
         {!token ? (
           <div className="login-view">
-            <header>
+            <header className="login-header">
               <h1>Login</h1>
               <p className="subtitle">Secure access to JobMail.</p>
             </header>
@@ -206,35 +226,19 @@ LinkedIn: linkedin.com/in/harshil-sinha`,
               <div className="form-group">
                 <label htmlFor="username">Email Address</label>
                 <input
-                  id="username"
-                  name="username"
-                  type="email"
-                  placeholder="name@example.com"
-                  autoComplete="username"
-                  value={loginForm.username}
-                  onChange={handleLoginChange}
-                  required
+                  id="username" name="username" type="email" placeholder="name@example.com"
+                  autoComplete="username" value={loginForm.username} onChange={handleLoginChange} required
                 />
               </div>
               <div className="form-group">
                 <label htmlFor="password">Password</label>
                 <div className="password-input-wrapper">
                   <input
-                    id="password"
-                    name="password"
-                    type={showPassword ? "text" : "password"}
-                    placeholder="••••••••"
-                    autoComplete="current-password"
-                    value={loginForm.password}
-                    onChange={handleLoginChange}
-                    required
+                    id="password" name="password" type={showPassword ? "text" : "password"}
+                    placeholder="••••••••" autoComplete="current-password"
+                    value={loginForm.password} onChange={handleLoginChange} required
                   />
-                  <button
-                    type="button"
-                    className="password-toggle"
-                    onClick={() => setShowPassword(!showPassword)}
-                    tabIndex="-1"
-                  >
+                  <button type="button" className="password-toggle" onClick={() => setShowPassword(!showPassword)}>
                     {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                   </button>
                 </div>
@@ -250,224 +254,62 @@ LinkedIn: linkedin.com/in/harshil-sinha`,
             </form>
           </div>
         ) : (
-          <>
-            <header>
-              <div
-                style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  alignItems: "center", // Align items to center
-                  paddingBottom: "1.5rem",
-                  borderBottom: "1px solid var(--glass-border)",
-                  marginBottom: "2rem"
-                }}
-              >
-                <div>
-                  <h1 style={{ marginBottom: '0.2rem' }}>JobMail</h1>
-                  <div className="user-pill">
-                    <User size={12} /> {user?.username}
+          <AnimatePresence mode="wait">
+            {activeTab === "apply" ? (
+              <motion.div key="apply" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+                <form onSubmit={sendEmail}>
+                  <div className="form-group">
+                    <label htmlFor="to"><Mail size={14} /> HR Email Addresses</label>
+                    <textarea id="to" name="to" value={form.to} onChange={handleChange} required />
                   </div>
-                </div>
-                <div style={{ display: "flex", gap: "1rem", alignItems: "center" }}>
-                  <div className="tabs">
-                    <button
-                      className={`tab-btn ${activeTab === "apply" ? "active" : ""}`}
-                      onClick={() => setActiveTab("apply")}
-                    >
-                      <PlusCircle size={16} /> New Application
-                    </button>
-                    <button
-                      className={`tab-btn ${activeTab === "history" ? "active" : ""}`}
-                      onClick={() => setActiveTab("history")}
-                    >
-                      <HistoryIcon size={16} /> History ({history.length})
-                    </button>
+                  <div className="form-group">
+                    <label htmlFor="subject"><Type size={14} /> Subject Line</label>
+                    <input id="subject" name="subject" value={form.subject} onChange={handleChange} required />
                   </div>
-                  <button onClick={handleLogout} className="logout-btn-premium" title="Logout">
-                    <LogOut size={18} />
+                  <div className="form-group">
+                    <label htmlFor="text"><User size={14} /> Message Content</label>
+                    <textarea id="text" name="text" value={form.text} onChange={handleChange} style={{ minHeight: "200px" }} required />
+                  </div>
+                  <div className="form-group">
+                    <label><FileText size={14} /> Resume (PDF)</label>
+                    <label className="file-upload">
+                      <input type="file" accept=".pdf" onChange={handleFileChange} />
+                      <div className="file-info">
+                        {resume ? resume.name : hasPersistentResume ? "Resume saved (Click to update)" : "Click to upload resume"}
+                      </div>
+                    </label>
+                  </div>
+                  <button className="btn-send" type="submit" disabled={loading}>
+                    {loading ? <Loader2 className="loader" /> : <><Send size={18} /> Send Application</>}
                   </button>
-                </div>
-              </div>
-            </header>
-
-            <AnimatePresence mode="wait">
-              {activeTab === "apply" ? (
-                <motion.div
-                  key="apply"
-                  initial={{ x: -10, opacity: 0 }}
-                  animate={{ x: 0, opacity: 1 }}
-                  exit={{ x: 10, opacity: 0 }}
-                >
-                  <form onSubmit={sendEmail}>
-                    <div className="form-group">
-                      <label htmlFor="to">
-                        <Mail
-                          size={14}
-                          style={{ marginRight: "6px", verticalAlign: "middle" }}
-                        />
-                        HR Email Addresses (comma separated)
-                      </label>
-                      <textarea
-                        id="to"
-                        name="to"
-                        placeholder="e.g. hr1@company.com, hr2@company.com"
-                        value={form.to}
-                        onChange={handleChange}
-                        style={{ minHeight: "60px" }}
-                        required
-                      />
-                    </div>
-
-                    <div className="form-group">
-                      <label htmlFor="subject">
-                        <Type
-                          size={14}
-                          style={{ marginRight: "6px", verticalAlign: "middle" }}
-                        />
-                        Subject Line
-                      </label>
-                      <input
-                        id="subject"
-                        name="subject"
-                        type="text"
-                        placeholder="Subject"
-                        value={form.subject}
-                        onChange={handleChange}
-                        required
-                      />
-                    </div>
-
-                    <div className="form-group">
-                      <label htmlFor="text">
-                        <User
-                          size={14}
-                          style={{ marginRight: "6px", verticalAlign: "middle" }}
-                        />
-                        Message Content
-                      </label>
-                      <textarea
-                        id="text"
-                        name="text"
-                        placeholder="Message"
-                        value={form.text}
-                        onChange={handleChange}
-                        style={{ minHeight: "200px" }}
-                        required
-                      />
-                    </div>
-
-                    <div className="form-group">
-                      <label>
-                        <FileText
-                          size={14}
-                          style={{ marginRight: "6px", verticalAlign: "middle" }}
-                        />
-                        Resume / CV (PDF)
-                      </label>
-                      <label className="file-upload">
-                        <input
-                          type="file"
-                          accept=".pdf,.doc,.docx"
-                          onChange={handleFileChange}
-                        />
-                        <div className="file-info">
-                          {resume ? (
-                            <>
-                              <CheckCircle size={16} color="#22c55e" /> {resume.name}
-                            </>
-                          ) : hasPersistentResume ? (
-                            <>
-                              <CheckCircle size={16} color="#6366f1" /> Resume already saved (Click to update)
-                            </>
-                          ) : (
-                            <>Click to upload your resume</>
-                          )}
-                        </div>
-                      </label>
-                    </div>
-
-                    <button className="btn-send" type="submit" disabled={loading}>
-                      {loading ? (
-                        <Loader2 className="loader" />
-                      ) : (
-                        <>
-                          <Send size={18} /> Send Application
-                        </>
-                      )}
-                    </button>
-
-                    <AnimatePresence>
-                      {status.msg && (
-                        <motion.div
-                          className={`status-msg ${status.type}`}
-                          initial={{ height: 0, opacity: 0 }}
-                          animate={{ height: "auto", opacity: 1 }}
-                          exit={{ height: 0, opacity: 0 }}
-                          style={{ marginTop: '1rem' }}
-                        >
-                          <div
-                            style={{
-                              display: "flex",
-                              alignItems: "center",
-                              justifyContent: "center",
-                              gap: "8px",
-                            }}
-                          >
-                            {status.type === "success" ? (
-                              <CheckCircle size={16} />
-                            ) : (
-                              <AlertCircle size={16} />
-                            )}
-                            {status.msg}
-                          </div>
-                        </motion.div>
-                      )}
-                    </AnimatePresence>
-                  </form>
-                </motion.div>
-              ) : (
-                <motion.div
-                  key="history"
-                  className="history-view"
-                  initial={{ x: 10, opacity: 0 }}
-                  animate={{ x: 0, opacity: 1 }}
-                  exit={{ x: -10, opacity: 0 }}
-                >
-                  {history.length === 0 ? (
-                    <div className="empty-history">
-                      <Clock size={48} color="var(--text-muted)" />
-                      <p>No applications sent yet.</p>
-                    </div>
-                  ) : (
-                    <div className="history-list">
-                      {history.map((item, index) => (
-                        <div className="history-item" key={index}>
-                          <div className="history-main">
-                            <div className="history-to">
-                              <Mail size={14} /> {item.to}
-                            </div>
-                            <div className="history-subj">{item.subject}</div>
-                            <div className="history-time">
-                              <Clock size={12} />{" "}
-                              {new Date(item.timestamp).toLocaleString()}
-                            </div>
-                          </div>
-                          <div className={`history-status ${item.status}`}>
-                            {item.status === "success" ? (
-                              <CheckCircle size={16} />
-                            ) : (
-                              <AlertCircle size={16} />
-                            )}
-                            {item.status}
-                          </div>
-                        </div>
-                      ))}
+                  {status.msg && (
+                    <div className={`status-msg ${status.type} animate-fade-in`}>
+                      {status.type === "success" ? <CheckCircle size={18} /> : <AlertCircle size={18} />}
+                      <span>{status.msg}</span>
                     </div>
                   )}
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </>
+                </form>
+              </motion.div>
+            ) : (
+              <motion.div key="history" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+                <div className="history-header">
+                  <h3>Recent Applications</h3>
+                  <button onClick={fetchHistory} className="refresh-btn">Refresh</button>
+                </div>
+                <div className="history-list">
+                  {history.length === 0 ? <p>No history yet.</p> : history.map((item) => (
+                    <div key={item._id} className="history-item">
+                      <div className="history-info">
+                        <span className="history-to">{item.to}</span>
+                        <span className="history-subject">{item.subject}</span>
+                      </div>
+                      <div className={`history-status ${item.status}`}>{item.status}</div>
+                    </div>
+                  ))}
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
         )}
       </motion.div>
     </div>
